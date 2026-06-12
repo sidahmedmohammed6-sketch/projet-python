@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prédiction Retard Livraison — DataCo</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#f4f6f9;color:#1a1a2e;min-height:100vh}
+  header{background:#185FA5;color:#fff;padding:1.2rem 2rem;display:flex;align-items:center;gap:.8rem}
+  header h1{font-size:1.2rem;font-weight:600}
+  header span{font-size:.85rem;opacity:.75}
+  .container{max-width:900px;margin:2rem auto;padding:0 1.5rem}
+  .tabs{display:flex;gap:0;margin-bottom:1.5rem;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .tab{flex:1;padding:11px 0;border:none;background:transparent;font-size:.92rem;cursor:pointer;color:#555;transition:.15s}
+  .tab.active{background:#185FA5;color:#fff;font-weight:600}
+  .card{background:#fff;border-radius:12px;padding:1.5rem;box-shadow:0 1px 6px rgba(0,0,0,.07);margin-bottom:1.2rem}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+  label{font-size:.8rem;font-weight:600;color:#555;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:5px}
+  select,input[type=number]{width:100%;padding:9px 11px;border:1px solid #dde3ef;border-radius:8px;font-size:.9rem;color:#1a1a2e;background:#fff;outline:none;transition:border .15s}
+  select:focus,input:focus{border-color:#185FA5;box-shadow:0 0 0 3px rgba(24,95,165,.12)}
+  .btn{width:100%;padding:12px;font-size:.95rem;font-weight:600;background:#185FA5;color:#fff;border:none;border-radius:9px;cursor:pointer;margin-top:.8rem;transition:opacity .15s}
+  .btn:hover{opacity:.88}
+  .btn:disabled{opacity:.5;cursor:default}
+  .result{border-radius:10px;padding:1.2rem 1.4rem;margin-top:1rem;display:none}
+  .result.late{background:#FCEBEB;border:1px solid #F7C1C1}
+  .result.ok{background:#EAF3DE;border:1px solid #C0DD97}
+  .result-title{font-weight:700;font-size:1.05rem;margin-bottom:.4rem}
+  .result.late .result-title{color:#A32D2D}
+  .result.ok .result-title{color:#3B6D11}
+  .prob-bar-bg{height:8px;border-radius:4px;background:#e0e0e0;overflow:hidden;margin:.5rem 0 .2rem}
+  .prob-bar{height:100%;border-radius:4px;transition:width .4s ease}
+  .prob-text{font-size:.82rem;color:#555;display:flex;justify-content:space-between}
+  .section-title{font-size:.78rem;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.05em;margin-bottom:.8rem}
+  .upload-box{border:2px dashed #c5cfe0;border-radius:10px;padding:2rem;text-align:center;cursor:pointer;transition:.15s;margin-bottom:1rem}
+  .upload-box:hover{background:#f0f5ff;border-color:#185FA5}
+  .upload-box p{color:#777;margin-top:.5rem;font-size:.9rem}
+  table{width:100%;border-collapse:collapse;font-size:.83rem}
+  th{padding:7px 10px;background:#f4f6f9;color:#555;text-align:left;font-weight:600}
+  td{padding:7px 10px;border-bottom:1px solid #eef0f5}
+  .pill{display:inline-flex;padding:2px 9px;border-radius:10px;font-size:.75rem;font-weight:700}
+  .pill.late{background:#FCEBEB;color:#A32D2D}
+  .pill.ok{background:#EAF3DE;color:#3B6D11}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem;margin:.8rem 0}
+  .stat{background:#f4f6f9;border-radius:8px;padding:.8rem;text-align:center}
+  .stat .n{font-size:1.6rem;font-weight:700;color:#185FA5}
+  .stat .l{font-size:.75rem;color:#777;margin-top:2px}
+  .download-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;font-size:.82rem;border:1px solid #c5cfe0;border-radius:8px;background:#fff;color:#333;cursor:pointer;margin-top:.8rem;transition:.15s}
+  .download-btn:hover{background:#f0f5ff}
+  #spinner{display:none;margin:.5rem auto;width:24px;height:24px;border:3px solid #dde3ef;border-top:3px solid #185FA5;border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media(max-width:600px){.grid,.grid3{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a4 4 0 0 0-8 0v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
+  <div>
+    <h1>Prédiction du Retard de Livraison</h1>
+    <span>DataCo Smart Supply Chain · Projet 9 · C34652</span>
+  </div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('manual')">🧑 Test individuel</button>
+    <button class="tab" onclick="switchTab('file')">📂 Test par fichier</button>
+  </div>
+
+  <!-- INDIVIDUEL -->
+  <div id="pane-manual">
+    <div class="card">
+      <p class="section-title">Expédition &amp; Commande</p>
+      <div class="grid">
+        <div>
+          <label>Mode d'expédition</label>
+          <select id="f_shipping_mode">
+            <option>Standard Class</option><option>First Class</option>
+            <option>Second Class</option><option>Same Day</option>
+          </select>
+        </div>
+        <div>
+          <label>Statut de la commande</label>
+          <select id="f_order_status">
+            <option>COMPLETE</option><option>PENDING</option><option>PENDING_PAYMENT</option>
+            <option>PROCESSING</option><option>CLOSED</option><option>CANCELED</option>
+            <option>ON_HOLD</option><option>PAYMENT_REVIEW</option><option>SUSPECTED_FRAUD</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid3" style="margin-top:1rem">
+        <div><label>Jours expédition réels</label><input type="number" id="f_days_real" min="0" max="10" value="3"></div>
+        <div><label>Jours prévus</label><input type="number" id="f_days_sched" min="0" max="7" value="4"></div>
+        <div><label>Quantité</label><input type="number" id="f_qty" min="1" max="99" value="2"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Client &amp; Géographie</p>
+      <div class="grid3">
+        <div>
+          <label>Marché</label>
+          <select id="f_market">
+            <option>USCA</option><option>Europe</option><option>LATAM</option>
+            <option>Pacific Asia</option><option>Africa</option>
+          </select>
+        </div>
+        <div>
+          <label>Segment client</label>
+          <select id="f_customer_segment">
+            <option>Consumer</option><option>Corporate</option><option>Home Office</option>
+          </select>
+        </div>
+        <div>
+          <label>Région</label>
+          <select id="f_order_region">
+            <option>West of USA</option><option>East of USA</option><option>Western Europe</option>
+            <option>South America</option><option>Central America</option><option>Southern Europe</option>
+            <option>Southeast Asia</option><option>Eastern Asia</option><option>East Africa</option>
+            <option>West Africa</option><option>North Africa</option><option>Canada</option>
+            <option>Caribbean</option><option>Eastern Europe</option><option>Central Africa</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="section-title">Produit &amp; Finances</p>
+      <div class="grid3">
+        <div>
+          <label>Département</label>
+          <select id="f_department">
+            <option>Fan Shop</option><option>Apparel</option><option>Golf</option>
+            <option>Fitness</option><option>Outdoors</option><option>Technology</option><option>Footwear</option>
+          </select>
+        </div>
+        <div><label>Ratio de profit</label><input type="number" id="f_profit_ratio" step="0.01" min="-1" max="1" value="0.18"></div>
+        <div><label>Taux de remise</label><input type="number" id="f_discount_rate" step="0.01" min="0" max="1" value="0.05"></div>
+      </div>
+      <div class="grid" style="margin-top:1rem">
+        <div><label>Montant total commande ($)</label><input type="number" id="f_order_total" min="0" value="150"></div>
+        <div><label>Prix produit ($)</label><input type="number" id="f_product_price" min="0" value="89"></div>
+      </div>
+      <div class="grid" style="margin-top:1rem">
+        <div>
+          <label>Type de paiement</label>
+          <select id="f_payment_type">
+            <option>PAYMENT</option><option>DEBIT</option><option>TRANSFER</option><option>CASH</option>
+          </select>
+        </div>
+        <div>
+          <label>Statut de livraison</label>
+          <select id="f_delivery_status">
+            <option>Shipping on time</option><option>Late delivery</option>
+            <option>Advance shipping</option><option>Shipping canceled</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn" id="predict-btn" onclick="predictManual()">⚡ Prédire le risque de retard</button>
+    <div id="spinner"></div>
+    <div id="manual-result" class="result"></div>
+  </div>
+
+  <!-- FICHIER -->
+  <div id="pane-file" style="display:none">
+    <div class="card">
+      <p class="section-title">Importer un fichier</p>
+      <div class="upload-box" id="upload-box">
+        <input type="file" id="file-input" accept=".csv,.xlsx,.xls" style="display:none">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <p>Glissez votre CSV ou Excel ici, ou cliquez pour parcourir</p>
+      </div>
+      <p style="font-size:.78rem;color:#999;line-height:1.7">
+        Colonnes reconnues : <code>Shipping Mode</code>, <code>Days for shipping (real)</code>,
+        <code>Days for shipment (scheduled)</code>, <code>Market</code>, <code>Customer Segment</code>,
+        <code>Order Status</code>, <code>Delivery Status</code>, <code>Department Name</code>,
+        <code>Order Item Profit Ratio</code>, <code>Order Item Discount Rate</code>,
+        <code>Order Item Total</code>, <code>Product Price</code>, <code>Order Item Quantity</code>
+      </p>
+    </div>
+    <div id="file-result"></div>
+  </div>
+</div>
+
+<script>
+// Navigation tabs
+function switchTab(t) {
+  document.getElementById('pane-manual').style.display = t === 'manual' ? '' : 'none';
+  document.getElementById('pane-file').style.display   = t === 'file'   ? '' : 'none';
+  document.querySelectorAll('.tab').forEach(function(el, i) {
+    el.className = 'tab' + ((t==='manual'&&i===0)||(t==='file'&&i===1) ? ' active' : '');
+  });
+}
+
+// File upload wiring
+document.getElementById('upload-box').addEventListener('click', function() {
+  document.getElementById('file-input').click();
+});
+document.getElementById('file-input').addEventListener('change', function(e) {
+  uploadFile(e.target.files[0]);
+});
+document.getElementById('upload-box').addEventListener('dragover', function(e) { e.preventDefault(); });
+document.getElementById('upload-box').addEventListener('drop', function(e) {
+  e.preventDefault();
+  if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+});
+
+// Collect form data — all ids are simple, no spaces or special chars
+function getFormData() {
+  return {
+    'Shipping Mode':                   document.getElementById('f_shipping_mode').value,
+    'Order Status':                    document.getElementById('f_order_status').value,
+    'Days for shipping (real)':        parseFloat(document.getElementById('f_days_real').value)  || 0,
+    'Days for shipment (scheduled)':   parseFloat(document.getElementById('f_days_sched').value) || 0,
+    'Order Item Quantity':             parseFloat(document.getElementById('f_qty').value)         || 1,
+    'Market':                          document.getElementById('f_market').value,
+    'Customer Segment':                document.getElementById('f_customer_segment').value,
+    'Order Region':                    document.getElementById('f_order_region').value,
+    'Department Name':                 document.getElementById('f_department').value,
+    'Order Item Profit Ratio':         parseFloat(document.getElementById('f_profit_ratio').value)  || 0,
+    'Order Item Discount Rate':        parseFloat(document.getElementById('f_discount_rate').value) || 0,
+    'Order Item Total':                parseFloat(document.getElementById('f_order_total').value)   || 0,
+    'Product Price':                   parseFloat(document.getElementById('f_product_price').value) || 0,
+    'Type':                            document.getElementById('f_payment_type').value,
+    'Delivery Status':                 document.getElementById('f_delivery_status').value
+  };
+}
+
+// Individual prediction
+async function predictManual() {
+  var btn  = document.getElementById('predict-btn');
+  var spin = document.getElementById('spinner');
+  var resultDiv = document.getElementById('manual-result');
+  btn.disabled = true;
+  spin.style.display = 'block';
+  resultDiv.style.display = 'none';
+
+  try {
+    var resp = await fetch('/predict', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(getFormData())
+    });
+    var data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    var isLate = data.prediction === 1;
+    var pct    = Math.round(data.probability_late * 100);
+    resultDiv.className = 'result ' + (isLate ? 'late' : 'ok');
+    resultDiv.innerHTML =
+      '<div class="result-title">' + (isLate ? '⚠️ Retard probable' : '✅ Livraison normale') + '</div>' +
+      '<div class="prob-bar-bg"><div class="prob-bar" style="width:' + pct + '%;background:' + (isLate ? '#E24B4A' : '#639922') + '"></div></div>' +
+      '<div class="prob-text"><span>Probabilité de retard</span><strong>' + pct + '%</strong></div>' +
+      '<div style="font-size:.8rem;color:#888;margin-top:.5rem">Source : ' + data.source + '</div>';
+    resultDiv.style.display = 'block';
+  } catch(e) {
+    alert('Erreur : ' + e.message);
+  } finally {
+    btn.disabled = false;
+    spin.style.display = 'none';
+  }
+}
+
+// Batch file prediction
+async function uploadFile(file) {
+  if (!file) return;
+  var container = document.getElementById('file-result');
+  container.innerHTML = '<p style="text-align:center;padding:1rem;color:#777">⏳ Analyse en cours...</p>';
+
+  var form = new FormData();
+  form.append('file', file);
+
+  try {
+    var resp = await fetch('/predict_batch', {method: 'POST', body: form});
+    var data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    var total   = data.total;
+    var late    = data.late_count;
+    var avgProb = Math.round(data.avg_probability_late * 100);
+    var preview = data.preview || [];
+
+    var rows = preview.map(function(r) {
+      var isLate = r.prediction === 1;
+      return '<tr>' +
+        '<td>' + (r['Customer Fname'] || r['Order Id'] || '—') + '</td>' +
+        '<td>' + (r['Shipping Mode'] || '—') + '</td>' +
+        '<td>' + (r['Market'] || '—') + '</td>' +
+        '<td><strong>' + Math.round(r.probability_late * 100) + '%</strong></td>' +
+        '<td><span class="pill ' + (isLate ? 'late' : 'ok') + '">' + r.label + '</span></td>' +
+        '</tr>';
+    }).join('');
+
+    container.innerHTML =
+      '<div class="card">' +
+      '<p class="section-title">' + file.name + ' — ' + total + ' commandes analysées</p>' +
+      '<div class="stats">' +
+        '<div class="stat"><div class="n">' + total + '</div><div class="l">Commandes</div></div>' +
+        '<div class="stat"><div class="n" style="color:#A32D2D">' + late + '</div><div class="l">Retards prédits</div></div>' +
+        '<div class="stat"><div class="n">' + avgProb + '%</div><div class="l">Prob. moy.</div></div>' +
+      '</div>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Client / ID</th><th>Mode</th><th>Marché</th><th>Proba retard</th><th>Prédiction</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (total > 50 ? '<p style="font-size:.75rem;color:#999;margin-top:.5rem">Aperçu limité aux 50 premières lignes.</p>' : '') +
+      '<button class="download-btn" onclick="downloadCSV()">⬇ Télécharger résultats CSV</button>' +
+      '</div>';
+
+    window._batchData = data.results;
+  } catch(err) {
+    container.innerHTML = '<p style="color:#A32D2D;padding:1rem">Erreur : ' + err.message + '</p>';
+  }
+}
+
+function downloadCSV() {
+  if (!window._batchData) return;
+  var header = 'index,probability_late,probability_on_time,prediction,label\n';
+  var body = window._batchData.map(function(r, i) {
+    return (i+1) + ',' + r.probability_late + ',' + r.probability_on_time + ',' + r.prediction + ',' + r.label;
+  }).join('\n');
+  var blob = new Blob(['\uFEFF' + header + body], {type: 'text/csv;charset=utf-8;'});
+  var url  = URL.createObjectURL(blob);
+  var a    = document.createElement('a');
+  a.href = url; a.download = 'predictions_retard.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
